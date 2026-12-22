@@ -40,20 +40,14 @@ DEBUG_WARNINGS_CLANG = -Wdate-time -Wnull-dereference -Wshadow -Wextra-semi -Wco
 DEBUG_SANITIZER = -fsanitize=undefined,address -fno-omit-frame-pointer
 
 
-# Compiler identity and major version. Use the preprocessor to detect
+# Compiler identity and version. Use the preprocessor to detect
 # clang via the __clang__ macro: that works regardless of the binary
-# name (g++, clang++, ccache wrappers, cross-compilers...). Use $(CXX)
-# -dumpversion to query the actual compiler being used, not the host
-# /usr/bin/gcc.
+# name (g++, clang++, ccache wrappers, cross-compilers...).
 IS_CLANG := $(shell $(CXX) -x c++ -E -dM - < /dev/null 2>/dev/null | grep -c '__clang__')
-# Some toolchains report a suffixed major version (e.g. mingw's gcc
-# emits '13-win32'); keep only the leading digit run so the numeric
-# comparison further down ('-ge 12') stays well-formed.
-CXX_VERSION_MAJOR := $(shell $(CXX) -dumpversion 2>/dev/null | sed -E 's/[^0-9].*//')
-CXX_VERSION_MAJOR := $(or $(CXX_VERSION_MAJOR),0)
 
 # GCC version as a single number: 4.8 -> 408, 11.5 -> 1105. Ask the
-# preprocessor, as '-dumpversion' may print only the major version.
+# preprocessor of the actual compiler being used, as '-dumpversion' may
+# print only the major version, or add a suffix (mingw's '13-win32').
 GCC_VERSION := $(shell echo '__GNUC__ __GNUC_MINOR__' | \
 	$(CXX) -x c++ -E -P - 2>/dev/null | awk 'NF == 2 {print 100 * $$1 + $$2}')
 GCC_VERSION := $(or $(GCC_VERSION),0)
@@ -111,7 +105,9 @@ ifdef RELEASE
 else ifdef PROFILE
 	COMMON += -pg -O1
 
-# Run "make DEBUG=1" to compile for debugging (GCC 10 or more recent)
+# Run "make DEBUG=1" to compile for debugging (GCC 4.8 or more recent).
+# With recent versions of glibc, binaries built with GCC 5 to 7 crash at
+# startup, unless run with ASAN_OPTIONS=use_sigaltstack=0
 else ifdef DEBUG
 	COMMON += -O0 -DDEBUG -ggdb3 -D_GLIBCXX_DEBUG $(DEBUG_SANITIZER) $(DEBUG_WARNINGS)
 
