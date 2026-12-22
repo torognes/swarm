@@ -62,6 +62,8 @@ else
 	# initialisers (GCC bug 61489, fixed in GCC 5).
 	ifeq ($(shell [ $(CXX_VERSION_MAJOR) -lt 5 ] && echo yes), yes)
 		WARNINGS += -Wno-missing-field-initializers
+		# GCC 4 also reports a parameter named like a member function
+		DEBUG_WARNINGS := $(filter-out -Wshadow, $(DEBUG_WARNINGS))
 	endif
 	# Drop the debug options that old versions reject as unknown.
 	ifeq ($(shell [ $(CXX_VERSION_MAJOR) -lt 7 ] && echo yes), yes)
