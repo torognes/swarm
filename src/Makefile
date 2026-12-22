@@ -58,6 +58,11 @@ ifneq ($(IS_CLANG), 0)
 	DEBUG_WARNINGS = $(DEBUG_WARNINGS_COMMON) $(DEBUG_WARNINGS_CLANG)
 else
 	DEBUG_WARNINGS = $(DEBUG_WARNINGS_COMMON) $(DEBUG_WARNINGS_GCC)
+	# GCC 4 wrongly reports value-initialisation with '{}' as missing
+	# initialisers (GCC bug 61489, fixed in GCC 5).
+	ifeq ($(shell [ $(CXX_VERSION_MAJOR) -lt 5 ] && echo yes), yes)
+		WARNINGS += -Wno-missing-field-initializers
+	endif
 endif
 
 
