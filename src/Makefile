@@ -31,13 +31,12 @@ DEPFLAGS = -MMD -MP
 
 # Extra warnings used in DEBUG builds. Split per compiler family
 # because GCC and clang each understand a slightly different subset.
-DEBUG_WARNINGS_COMMON = -Wcast-align -Wcast-qual -Wconversion -Wdate-time \
+DEBUG_WARNINGS_COMMON = -Wcast-align -Wcast-qual -Wconversion \
 	-Wdouble-promotion -Wfloat-equal -Wformat=2 -Wnon-virtual-dtor \
-	-Wnull-dereference -Wold-style-cast -Woverloaded-virtual -Wshadow \
+	-Wold-style-cast -Woverloaded-virtual \
 	-Wsign-conversion -Wuninitialized -Wunused -Wunused-macros -Wvla
-DEBUG_WARNINGS_GCC = -Wduplicated-branches -Wduplicated-cond -Wformat-overflow \
-	-Wlogical-op -Wunsafe-loop-optimizations -Wuseless-cast
-DEBUG_WARNINGS_CLANG = -Wextra-semi -Wcomma -Wassign-enum -Wover-aligned
+DEBUG_WARNINGS_GCC = -Wlogical-op -Wunsafe-loop-optimizations -Wuseless-cast
+DEBUG_WARNINGS_CLANG = -Wdate-time -Wnull-dereference -Wshadow -Wextra-semi -Wcomma -Wassign-enum -Wover-aligned
 DEBUG_SANITIZER = -fsanitize=undefined,address -fno-omit-frame-pointer
 
 
@@ -53,30 +52,37 @@ IS_CLANG := $(shell $(CXX) -x c++ -E -dM - < /dev/null 2>/dev/null | grep -c '__
 CXX_VERSION_MAJOR := $(shell $(CXX) -dumpversion 2>/dev/null | sed -E 's/[^0-9].*//')
 CXX_VERSION_MAJOR := $(or $(CXX_VERSION_MAJOR),0)
 
+# GCC version as a single number: 4.8 -> 408, 11.5 -> 1105. Ask the
+# preprocessor, as '-dumpversion' may print only the major version.
+GCC_VERSION := $(shell echo '__GNUC__ __GNUC_MINOR__' | \
+	$(CXX) -x c++ -E -P - 2>/dev/null | awk 'NF == 2 {print 100 * $$1 + $$2}')
+GCC_VERSION := $(or $(GCC_VERSION),0)
+
+# $(call since_gcc,VERSION,FLAGS): expands to FLAGS if GCC is at least
+# VERSION. FLAGS cannot contain commas (make would split them).
+since_gcc = $(if $(shell [ $(GCC_VERSION) -ge $(1) ] && echo yes),$(2))
+
 # Pick the right extra-warning set for the detected compiler.
 ifneq ($(IS_CLANG), 0)
 	DEBUG_WARNINGS = $(DEBUG_WARNINGS_COMMON) $(DEBUG_WARNINGS_CLANG)
 else
 	DEBUG_WARNINGS = $(DEBUG_WARNINGS_COMMON) $(DEBUG_WARNINGS_GCC)
+
 	# GCC 4 wrongly reports value-initialisation with '{}' as missing
 	# initialisers (GCC bug 61489, fixed in GCC 5).
-	ifeq ($(shell [ $(CXX_VERSION_MAJOR) -lt 5 ] && echo yes), yes)
-		WARNINGS += -Wno-missing-field-initializers
-		# GCC 4 also reports a parameter named like a member function
-		DEBUG_WARNINGS := $(filter-out -Wshadow, $(DEBUG_WARNINGS))
-	endif
-	# Drop the debug options that old versions reject as unknown.
-	ifeq ($(shell [ $(CXX_VERSION_MAJOR) -lt 7 ] && echo yes), yes)
-		DEBUG_WARNINGS := $(filter-out -Wduplicated-branches -Wformat-overflow, $(DEBUG_WARNINGS))
-	endif
-	ifeq ($(shell [ $(CXX_VERSION_MAJOR) -lt 6 ] && echo yes), yes)
-		DEBUG_WARNINGS := $(filter-out -Wduplicated-cond -Wnull-dereference, $(DEBUG_WARNINGS))
-	endif
-	# GCC 4.8 has no -Wdate-time and no undefined-behaviour sanitizer
-	ifneq (,$(filter 4.8 4.8.%, $(shell $(CXX) -dumpversion 2>/dev/null)))
-		DEBUG_WARNINGS := $(filter-out -Wdate-time, $(DEBUG_WARNINGS))
-		DEBUG_SANITIZER := -fsanitize=address -fno-omit-frame-pointer
-	endif
+	WARNINGS += $(if $(call since_gcc,500,yes),,-Wno-missing-field-initializers)
+
+	# Each GCC version adds the options it introduced. '-Wshadow' is
+	# older, but GCC 4 also reports parameters named like a member function.
+	DEBUG_WARNINGS_GCC += $(call since_gcc,409,-Wdate-time)
+	DEBUG_WARNINGS_GCC += $(call since_gcc,500,-Wshadow -Wsuggest-override)
+	DEBUG_WARNINGS_GCC += $(call since_gcc,600,-Wduplicated-cond -Wnull-dereference)
+	DEBUG_WARNINGS_GCC += $(call since_gcc,700,-Wduplicated-branches -Wformat-overflow)
+	DEBUG_WARNINGS_GCC += $(call since_gcc,800,-Wextra-semi)
+	DEBUG_WARNINGS_GCC += $(call since_gcc,1000,-Wmismatched-tags)
+
+	DEBUG_SANITIZER = -fsanitize=address -fno-omit-frame-pointer
+	DEBUG_SANITIZER += $(call since_gcc,409,-fsanitize=undefined)
 endif
 
 
@@ -98,11 +104,7 @@ ifdef RELEASE
 		# core count, which crashed compilation on a 1 GB ARM64 board with
 		# GCC 10.2, so GCC <= 10 stays on the memory-safe serial '-flto'.
 		# GCC 11 handles the parallel passes fine and gets '-flto=auto'.
-		ifeq ($(shell [ $(CXX_VERSION_MAJOR) -ge 11 ] && echo yes), yes)
-			COMMON += -flto=auto
-		else
-			COMMON += -flto
-		endif
+		COMMON += $(if $(call since_gcc,1100,yes),-flto=auto,-flto)
 	endif
 
 # Run "make PROFILE=1" to compile for profiling
