@@ -102,7 +102,7 @@ auto fill_matrix(Sequence const & dseq,
       for (auto column = 0UL; column < qlen; ++column) {
           auto const previous_diagonal = hearray[column].h_score;
           auto left                    = hearray[column].e_score;
-          unsigned char flags          = '\0';
+          auto flags                   = 0U;
 
           diagonal += (nucleotide_at(qseq, column) == row_nucleotide)
             ? 0U : penalties.mismatch;
@@ -122,7 +122,7 @@ auto fill_matrix(Sequence const & dseq,
           top  = std::min(diagonal, top);
           left = std::min(diagonal, left);
 
-          row_directions[column]  = flags;
+          row_directions[column]  = static_cast<unsigned char>(flags);
           hearray[column].e_score = left;
           diagonal                = previous_diagonal;
         }

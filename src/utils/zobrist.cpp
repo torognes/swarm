@@ -142,7 +142,7 @@ auto Zobrist::hash(Sequence const & seq) const -> uint64_t {
   // Sub-byte residue: 0..3 nt that didn't fill a byte
   auto pos = n_complete_bytes * nt_per_byte;
   if (pos < len) {
-    auto last_byte = to_uchar(bytes[n_complete_bytes]);
+    unsigned int last_byte = to_uchar(bytes[n_complete_bytes]);
     while (pos < len) {
       zobrist_hash ^= value(pos, last_byte & 3U);
       last_byte >>= 2U;
@@ -167,7 +167,7 @@ auto Zobrist::hash_first_shifted(Sequence const & seq) const -> uint64_t {
   auto byte_idx = 0U;
   return std::accumulate(view.cbegin(), view.cend(), uint64_t{0},
     [&](uint64_t acc, char const byte_value) -> uint64_t {
-      auto offset = to_uchar(byte_value);
+      unsigned int offset = to_uchar(byte_value);
       auto const base_pos = nt_per_byte * byte_idx;
       ++byte_idx;
       for (auto k = 0U; k < nt_per_byte; ++k) {

@@ -169,7 +169,7 @@ namespace {
     for (auto value = 0UL; value < n_chars; ++value) {
       for (auto field = 0U; field < nt_per_byte; ++field) {
         table[(nt_per_byte * value) + field] =
-          sym_nt[1 + nt_extract(static_cast<char>(value), field)];
+          sym_nt[1U + nt_extract(static_cast<char>(value), field)];
       }
     }
     return table;
