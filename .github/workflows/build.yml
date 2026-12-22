@@ -35,7 +35,8 @@ jobs:
 
 
   linux-gcc-legacy:
-    # Guard the documented minimum compiler (GCC 4.9). The gcc:4.9 image
+    # Guard against regressions with old compilers. The documented minimum
+    # is GCC 4.8.5, but this job only tests GCC 4.9. The gcc:4.9 image
     # is Debian jessie, whose glibc (2.19) predates the glibc 2.28 the
     # Node.js runtime behind JavaScript actions (actions/checkout and
     # friends) needs, so this job uses no 'uses:' steps and fetches the
