@@ -163,7 +163,6 @@ auto Zobrist::hash_first_shifted(Sequence const & seq) const -> uint64_t {
   auto const len = seq.length;
   auto const n_bytes = ceil_divide(len, nt_per_byte);
   auto const view = seq.encoded.as_bytes().first(n_bytes);
-  auto const start = (operation == First_base_op::remove) ? 1U : 0U;
 
   auto byte_idx = 0U;
   return std::accumulate(view.cbegin(), view.cend(), uint64_t{0},
@@ -173,7 +172,8 @@ auto Zobrist::hash_first_shifted(Sequence const & seq) const -> uint64_t {
       ++byte_idx;
       for (auto k = 0U; k < nt_per_byte; ++k) {
         auto const pos = base_pos + k;
-        if (pos >= start and pos < len) {
+        auto const is_removed = (operation == First_base_op::remove) and (pos == 0U);
+        if (not is_removed and pos < len) {
           auto const out_pos = (operation == First_base_op::remove) ? pos - 1U : pos + 1U;
           acc ^= value(out_pos, offset & 3U);
         }
