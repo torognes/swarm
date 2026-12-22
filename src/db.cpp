@@ -599,7 +599,7 @@ namespace {
           return Abundance_match{};
         }
 
-        auto const * const digits_begin = std::next(match, attribute.size());
+        auto const * const digits_begin = std::next(match, static_cast<std::ptrdiff_t>(attribute.size()));
 
         /* left context: start of header or ';' */
         bool const left_ok = (match == header_begin)
