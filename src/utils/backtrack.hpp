@@ -124,8 +124,8 @@ auto backtrack(Sequence const & qseq,
   // nucleotide counts; the packed words below are read by nucleotide_at
   auto const qlen = static_cast<uint64_t>(qseq.length);
   auto const dlen = static_cast<uint64_t>(dseq.length);
-  assert(qlen <= std::numeric_limits<int64_t>::max());
-  assert(dlen <= std::numeric_limits<int64_t>::max());
+  assert(qlen <= static_cast<uint64_t>(std::numeric_limits<int64_t>::max()));
+  assert(dlen <= static_cast<uint64_t>(std::numeric_limits<int64_t>::max()));
   auto column = static_cast<int64_t>(qlen) - 1;
   auto row = static_cast<int64_t>(dlen) - 1;
   uint64_t aligned {0};

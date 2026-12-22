@@ -152,7 +152,7 @@ auto load_next_sequence(unsigned int const channel,
                         std::array<uint64_t, channels> & d_offset) -> bool
 {
   // get next sequence
-  assert(next_id <= std::numeric_limits<int64_t>::max());
+  assert(next_id <= static_cast<uint64_t>(std::numeric_limits<int64_t>::max()));
   seq_id[channel] = static_cast<int64_t>(next_id);
   uint64_t const seqno = seqnos[next_id];
   auto const sequence = data.sequence_view(seqno);
