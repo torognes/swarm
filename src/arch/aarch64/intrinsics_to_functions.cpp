@@ -77,14 +77,19 @@ auto cast_vector8(uint8x16_t const * const ptr) -> uint8x16_t const * {
   return ptr;
 }
 
-// only used in v_merge_lo8()
-auto cast_vector8_real(uint8_t const * const ptr) -> uint8x16_t const * {
-  return reinterpret_cast<uint8x16_t const *>(ptr);
-}
+// anonymous namespace: limit visibility and usage to this translation unit
+namespace {
 
-auto cast_vector64(uint8_t const * const ptr) -> uint64_t const * {
-  return reinterpret_cast<uint64_t const *>(ptr);
-}
+  // only used in v_merge_lo8()
+  auto cast_vector8_real(uint8_t const * const ptr) -> uint8x16_t const * {
+    return reinterpret_cast<uint8x16_t const *>(ptr);
+  }
+
+  auto cast_vector64(uint8_t const * const ptr) -> uint64_t const * {
+    return reinterpret_cast<uint64_t const *>(ptr);
+  }
+
+}  // end of anonymous namespace
 
 auto v_load16(uint16_t const * const ptr) -> uint16x8_t {
   return vld1q_u16(ptr);
