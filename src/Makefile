@@ -91,6 +91,11 @@ endif
 ifdef RELEASE
 	COMMON += -O3 -DNDEBUG
 	ifneq ($(IS_CLANG), 0)
+		# With GNU ld, clang needs a plugin (LLVMgold.so) for LTO, which is
+		# often packaged separately. If the link fails because the plugin
+		# is missing, install it, or install lld (same version as clang)
+		# and run "make LINKOPT=-fuse-ld=lld". Do not simply remove
+		# '-flto=full': swarm would be up to six times slower (d > 1).
 		COMMON += -flto=full
 	else
 		# '-flto=auto' parallelises the LTRANS link-time passes (one per
