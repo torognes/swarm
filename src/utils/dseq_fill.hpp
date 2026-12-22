@@ -81,7 +81,7 @@ inline auto fill_channel(std::array<unsigned char, capacity> & dseq,
     {
       if (d_pos[channel] < length) {
         dseq[(channels * j) + channel]
-          = 1 + nucleotide_at(sequence, d_pos[channel]);
+          = static_cast<unsigned char>(1U + nucleotide_at(sequence, d_pos[channel]));
         ++d_pos[channel];
       }
       else {

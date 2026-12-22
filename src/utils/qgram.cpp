@@ -65,7 +65,7 @@ namespace {
       qgram = (qgram << 2U) | nucleotide_at(sequence, position);
       assert((qgram & max_range) <= 7);
       auto const index = (qgram >> 3U) & (qgramvectorbytes - 1);
-      qgramvector[index] ^= static_cast<unsigned char>(1U << (qgram & max_range));
+      qgramvector[index] = static_cast<unsigned char>(qgramvector[index] ^ (1U << (qgram & max_range)));
       ++position;
     }
   }

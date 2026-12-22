@@ -117,7 +117,7 @@ namespace {
   auto build_long_options() -> std::array<struct option, option_specs.size() + 1> {
     std::array<struct option, option_specs.size() + 1> result {{}};
     std::transform(option_specs.cbegin(), option_specs.cend(), result.begin(),
-                   [](OptionSpec const & spec) -> struct option {
+                   [](OptionSpec const & spec) -> option {
                      struct option converted {};
                      converted.name    = spec.long_name;
                      converted.has_arg = spec.needs_arg ? required_argument : no_argument;

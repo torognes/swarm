@@ -31,33 +31,53 @@ DEPFLAGS = -MMD -MP
 
 # Extra warnings used in DEBUG builds. Split per compiler family
 # because GCC and clang each understand a slightly different subset.
-DEBUG_WARNINGS_COMMON = -Wcast-align -Wcast-qual -Wconversion -Wdate-time \
-	-Wdouble-promotion -Wfloat-equal -Wformat=2 -Wnon-virtual-dtor \
-	-Wnull-dereference -Wold-style-cast -Woverloaded-virtual -Wshadow \
-	-Wsign-conversion -Wuninitialized -Wunused -Wunused-macros -Wvla
-DEBUG_WARNINGS_GCC = -Wduplicated-branches -Wduplicated-cond -Wformat-overflow \
-	-Wlogical-op -Wunsafe-loop-optimizations -Wuseless-cast
-DEBUG_WARNINGS_CLANG = -Wextra-semi -Wcomma -Wassign-enum -Wover-aligned
+DEBUG_WARNINGS_COMMON = -Wcast-align -Wcast-qual -Wconversion \
+	-Wdouble-promotion -Wfloat-equal -Wformat=2 -Wmissing-declarations \
+	-Wnon-virtual-dtor -Wold-style-cast -Woverloaded-virtual \
+	-Wredundant-decls -Wsign-conversion -Wundef -Wuninitialized -Wunused \
+	-Wunused-macros -Wvla -Wzero-as-null-pointer-constant
+DEBUG_WARNINGS_GCC = -Wlogical-op -Wunsafe-loop-optimizations -Wuseless-cast
+DEBUG_WARNINGS_CLANG = -Wdate-time -Wnull-dereference -Wshadow -Wextra-semi -Wcomma -Wassign-enum -Wover-aligned
 DEBUG_SANITIZER = -fsanitize=undefined,address -fno-omit-frame-pointer
 
 
-# Compiler identity and major version. Use the preprocessor to detect
+# Compiler identity and version. Use the preprocessor to detect
 # clang via the __clang__ macro: that works regardless of the binary
-# name (g++, clang++, ccache wrappers, cross-compilers...). Use $(CXX)
-# -dumpversion to query the actual compiler being used, not the host
-# /usr/bin/gcc.
+# name (g++, clang++, ccache wrappers, cross-compilers...).
 IS_CLANG := $(shell $(CXX) -x c++ -E -dM - < /dev/null 2>/dev/null | grep -c '__clang__')
-# Some toolchains report a suffixed major version (e.g. mingw's gcc
-# emits '13-win32'); keep only the leading digit run so the numeric
-# comparison further down ('-ge 12') stays well-formed.
-CXX_VERSION_MAJOR := $(shell $(CXX) -dumpversion 2>/dev/null | sed -E 's/[^0-9].*//')
-CXX_VERSION_MAJOR := $(or $(CXX_VERSION_MAJOR),0)
+
+# GCC version as a single number: 4.8 -> 408, 11.5 -> 1105. Ask the
+# preprocessor of the actual compiler being used, as '-dumpversion' may
+# print only the major version, or add a suffix (mingw's '13-win32').
+GCC_VERSION := $(shell echo '__GNUC__ __GNUC_MINOR__' | \
+	$(CXX) -x c++ -E -P - 2>/dev/null | awk 'NF == 2 {print 100 * $$1 + $$2}')
+GCC_VERSION := $(or $(GCC_VERSION),0)
+
+# $(call since_gcc,VERSION,FLAGS): expands to FLAGS if GCC is at least
+# VERSION. FLAGS cannot contain commas (make would split them).
+since_gcc = $(if $(shell [ $(GCC_VERSION) -ge $(1) ] && echo yes),$(2))
 
 # Pick the right extra-warning set for the detected compiler.
 ifneq ($(IS_CLANG), 0)
 	DEBUG_WARNINGS = $(DEBUG_WARNINGS_COMMON) $(DEBUG_WARNINGS_CLANG)
 else
 	DEBUG_WARNINGS = $(DEBUG_WARNINGS_COMMON) $(DEBUG_WARNINGS_GCC)
+
+	# GCC 4 wrongly reports value-initialisation with '{}' as missing
+	# initialisers (GCC bug 61489, fixed in GCC 5).
+	WARNINGS += $(if $(call since_gcc,500,yes),,-Wno-missing-field-initializers)
+
+	# Each GCC version adds the options it introduced. '-Wshadow' is
+	# older, but GCC 4 also reports parameters named like a member function.
+	DEBUG_WARNINGS_GCC += $(call since_gcc,409,-Wdate-time)
+	DEBUG_WARNINGS_GCC += $(call since_gcc,500,-Wshadow -Wsuggest-override)
+	DEBUG_WARNINGS_GCC += $(call since_gcc,600,-Wduplicated-cond -Wnull-dereference)
+	DEBUG_WARNINGS_GCC += $(call since_gcc,700,-Wduplicated-branches -Wformat-overflow)
+	DEBUG_WARNINGS_GCC += $(call since_gcc,800,-Wextra-semi)
+	DEBUG_WARNINGS_GCC += $(call since_gcc,1000,-Wmismatched-tags)
+
+	DEBUG_SANITIZER = -fsanitize=address -fno-omit-frame-pointer
+	DEBUG_SANITIZER += $(call since_gcc,409,-fsanitize=undefined)
 endif
 
 
@@ -79,18 +99,16 @@ ifdef RELEASE
 		# core count, which crashed compilation on a 1 GB ARM64 board with
 		# GCC 10.2, so GCC <= 10 stays on the memory-safe serial '-flto'.
 		# GCC 11 handles the parallel passes fine and gets '-flto=auto'.
-		ifeq ($(shell [ $(CXX_VERSION_MAJOR) -ge 11 ] && echo yes), yes)
-			COMMON += -flto=auto
-		else
-			COMMON += -flto
-		endif
+		COMMON += $(if $(call since_gcc,1100,yes),-flto=auto,-flto)
 	endif
 
 # Run "make PROFILE=1" to compile for profiling
 else ifdef PROFILE
 	COMMON += -pg -O1
 
-# Run "make DEBUG=1" to compile for debugging (GCC 10 or more recent)
+# Run "make DEBUG=1" to compile for debugging (GCC 4.8 or more recent).
+# With recent versions of glibc, binaries built with GCC 5 to 7 crash at
+# startup, unless run with ASAN_OPTIONS=use_sigaltstack=0
 else ifdef DEBUG
 	COMMON += -O0 -DDEBUG -ggdb3 -D_GLIBCXX_DEBUG $(DEBUG_SANITIZER) $(DEBUG_WARNINGS)
 
