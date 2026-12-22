@@ -25,6 +25,7 @@
 #define SWARM_UTILS_PIGEONHOLE_H
 
 
+#include "../db.hpp"  // Data
 #include "view.hpp"  // View<unsigned int>
 #include <cstdint>  // uint64_t, std::uint32_t
 #include <functional>  // std::reference_wrapper
@@ -33,7 +34,6 @@
 
 
 struct Parameters;  // defined in swarm.hpp
-class Data;         // defined in db.hpp
 
 
 // An exact candidate index for the d > 1 clustering path, by pigeonhole /
