@@ -32,9 +32,10 @@ DEPFLAGS = -MMD -MP
 # Extra warnings used in DEBUG builds. Split per compiler family
 # because GCC and clang each understand a slightly different subset.
 DEBUG_WARNINGS_COMMON = -Wcast-align -Wcast-qual -Wconversion \
-	-Wdouble-promotion -Wfloat-equal -Wformat=2 -Wnon-virtual-dtor \
-	-Wold-style-cast -Woverloaded-virtual \
-	-Wsign-conversion -Wuninitialized -Wunused -Wunused-macros -Wvla
+	-Wdouble-promotion -Wfloat-equal -Wformat=2 -Wmissing-declarations \
+	-Wnon-virtual-dtor -Wold-style-cast -Woverloaded-virtual \
+	-Wredundant-decls -Wsign-conversion -Wundef -Wuninitialized -Wunused \
+	-Wunused-macros -Wvla -Wzero-as-null-pointer-constant
 DEBUG_WARNINGS_GCC = -Wlogical-op -Wunsafe-loop-optimizations -Wuseless-cast
 DEBUG_WARNINGS_CLANG = -Wdate-time -Wnull-dereference -Wshadow -Wextra-semi -Wcomma -Wassign-enum -Wover-aligned
 DEBUG_SANITIZER = -fsanitize=undefined,address -fno-omit-frame-pointer
