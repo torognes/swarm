@@ -389,6 +389,7 @@ namespace {
   }
 
 
+  [[noreturn]]
   auto fatal_duplicate_option(int const option_character) -> void {
     // Find the matching long option name to include in the error message.
     char const * long_name = "";

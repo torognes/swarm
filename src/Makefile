@@ -37,7 +37,14 @@ DEBUG_WARNINGS_COMMON = -Wcast-align -Wcast-qual -Wconversion \
 	-Wredundant-decls -Wsign-conversion -Wundef -Wuninitialized -Wunused \
 	-Wunused-macros -Wvla -Wzero-as-null-pointer-constant
 DEBUG_WARNINGS_GCC = -Wlogical-op -Wunsafe-loop-optimizations -Wuseless-cast
-DEBUG_WARNINGS_CLANG = -Wdate-time -Wnull-dereference -Wshadow -Wextra-semi -Wcomma -Wassign-enum -Wover-aligned
+DEBUG_WARNINGS_CLANG = -Wassign-enum -Wcomma -Wconditional-uninitialized \
+	-Wdate-time -Wdeprecated -Wduplicate-enum -Wextra-semi \
+	-Wextra-semi-stmt -Wheader-hygiene -Wimplicit-fallthrough \
+	-Wloop-analysis -Wmissing-noreturn -Wmissing-prototypes \
+	-Wmissing-variable-declarations -Wnull-dereference -Wover-aligned \
+	-Wshadow-all -Wshift-sign-overflow -Wswitch-enum \
+	-Wundefined-reinterpret-cast -Wunreachable-code-aggressive \
+	-Wunused-member-function -Wunused-template
 DEBUG_SANITIZER = -fsanitize=undefined,address -fno-omit-frame-pointer
 
 
@@ -57,8 +64,29 @@ GCC_VERSION := $(or $(GCC_VERSION),0)
 # VERSION. FLAGS cannot contain commas (make would split them).
 since_gcc = $(if $(shell [ $(GCC_VERSION) -ge $(1) ] && echo yes),$(2))
 
+# clang major version: 9, 23. GCC_VERSION is not usable with clang, which
+# always claims to be GCC 4.2. Apple clang has its own numbering, close to
+# but not the same as LLVM's: at worst, an option is not recognized and
+# clang says so with a warning (-Wunknown-warning-option).
+CLANG_VERSION := $(shell echo '__clang_major__' | \
+	$(CXX) -x c++ -E -P - 2>/dev/null | awk '/^[0-9]+$$/ {print $$1}')
+CLANG_VERSION := $(or $(CLANG_VERSION),0)
+
+# $(call since_clang,VERSION,FLAGS): same as since_gcc, for clang.
+since_clang = $(if $(shell [ $(CLANG_VERSION) -ge $(1) ] && echo yes),$(2))
+
 # Pick the right extra-warning set for the detected compiler.
 ifneq ($(IS_CLANG), 0)
+	# Each clang version adds the options it introduced. The options
+	# listed in DEBUG_WARNINGS_CLANG are all available in clang 9.
+	DEBUG_WARNINGS_CLANG += $(call since_clang,10,-Wformat-type-confusion)
+	DEBUG_WARNINGS_CLANG += $(call since_clang,11,-Wsuggest-override)
+	DEBUG_WARNINGS_CLANG += $(call since_clang,13,-Wreserved-identifier)
+	DEBUG_WARNINGS_CLANG += $(call since_clang,16,-Wcast-function-type)
+	DEBUG_WARNINGS_CLANG += $(call since_clang,19,-Wformat-signedness)
+	DEBUG_WARNINGS_CLANG += $(call since_clang,21,-Wshift-bool)
+	DEBUG_WARNINGS_CLANG += $(call since_clang,23,-Wlifetime-safety-permissive)
+
 	DEBUG_WARNINGS = $(DEBUG_WARNINGS_COMMON) $(DEBUG_WARNINGS_CLANG)
 else
 	DEBUG_WARNINGS = $(DEBUG_WARNINGS_COMMON) $(DEBUG_WARNINGS_GCC)
@@ -91,6 +119,11 @@ endif
 ifdef RELEASE
 	COMMON += -O3 -DNDEBUG
 	ifneq ($(IS_CLANG), 0)
+		# With GNU ld, clang needs a plugin (LLVMgold.so) for LTO, which is
+		# often packaged separately. If the link fails because the plugin
+		# is missing, install it, or install lld (same version as clang)
+		# and run "make LINKOPT=-fuse-ld=lld". Do not simply remove
+		# '-flto=full': swarm would be up to six times slower (d > 1).
 		COMMON += -flto=full
 	else
 		# '-flto=auto' parallelises the LTRANS link-time passes (one per
