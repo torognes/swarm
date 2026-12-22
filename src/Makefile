@@ -63,6 +63,18 @@ else
 	ifeq ($(shell [ $(CXX_VERSION_MAJOR) -lt 5 ] && echo yes), yes)
 		WARNINGS += -Wno-missing-field-initializers
 	endif
+	# Drop the debug options that old versions reject as unknown.
+	ifeq ($(shell [ $(CXX_VERSION_MAJOR) -lt 7 ] && echo yes), yes)
+		DEBUG_WARNINGS := $(filter-out -Wduplicated-branches -Wformat-overflow, $(DEBUG_WARNINGS))
+	endif
+	ifeq ($(shell [ $(CXX_VERSION_MAJOR) -lt 6 ] && echo yes), yes)
+		DEBUG_WARNINGS := $(filter-out -Wduplicated-cond -Wnull-dereference, $(DEBUG_WARNINGS))
+	endif
+	# GCC 4.8 has no -Wdate-time and no undefined-behaviour sanitizer
+	ifneq (,$(filter 4.8 4.8.%, $(shell $(CXX) -dumpversion 2>/dev/null)))
+		DEBUG_WARNINGS := $(filter-out -Wdate-time, $(DEBUG_WARNINGS))
+		DEBUG_SANITIZER := -fsanitize=address -fno-omit-frame-pointer
+	endif
 endif
 
 
